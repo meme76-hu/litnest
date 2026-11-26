@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LitNest — Bilingual Library &amp; Reference System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Great+Vibes&family=Cairo:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" role="banner">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            <path d="M9 7h7"></path>
+            <path d="M9 11h5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 id="brandTitle">LitNest</h1>
+          <span class="brand-sub" id="brandSub">Bilingual Shelf &amp; Reference Hub</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" id="navTabs" aria-label="Primary Navigation"></nav>
+
+      <div class="header-controls">
+        <button class="lang-toggle" id="langToggle" type="button" aria-label="Switch Language">
+          <span id="langLabel">العربية</span>
+        </button>
+
+        <div id="authControls" class="auth-controls"></div>
+
+        <button class="btn btn-ghost btn-sm" id="resetDemoBtn" type="button"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- CATALOG VIEW -->
+    <section id="view-catalog" class="view active">
+      <div class="category-bar-wrap">
+        <div class="category-strip" id="categoryStrip" role="tablist" aria-label="Categories"></div>
+        <button class="strip-arrow-btn" id="catArrowBtn" type="button" aria-label="Scroll Categories">
+          <span aria-hidden="true">&rsaquo;</span>
+        </button>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <input type="search" id="searchInput" autocomplete="off" />
+        </div>
+        <div class="filters-row">
+          <select id="subcatFilter" aria-label="Subcategory Filter"></select>
+          <select id="availFilter" aria-label="Availability Filter"></select>
+        </div>
+      </div>
+
+      <div class="results-header">
+        <h2 id="activeShelfHeading"></h2>
+        <span class="results-meta" id="resultsMeta"></span>
+      </div>
+
+      <div class="book-strip-shell">
+        <div class="book-strip" id="bookStrip"></div>
+        <button class="shelf-arrow-btn" id="bookArrowBtn" type="button" aria-label="Scroll Books">
+          <span aria-hidden="true">&rsaquo;</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- MY SHELF VIEW -->
+    <section id="view-shelf" class="view">
+      <div class="section-head">
+        <h3 id="shelfHeading"></h3>
+        <p id="shelfSubheading"></p>
+      </div>
+      <div id="shelfContent"></div>
+    </section>
+
+    <!-- POLICIES VIEW -->
+    <section id="view-policies" class="view">
+      <div class="section-head">
+        <h3 id="policiesHeading"></h3>
+        <p id="policiesSubheading"></p>
+      </div>
+      <div class="policy-grid" id="policyGrid"></div>
+    </section>
+
+    <!-- LIBRARIAN / ADMIN DESK VIEW -->
+    <section id="view-desk" class="view">
+      <div class="section-head">
+        <h3 id="deskHeading"></h3>
+        <p id="deskSubheading"></p>
+      </div>
+      <div id="deskContent"></div>
+    </section>
+  </main>
+
+  <!-- SEPARATE LOGIN MODAL (MEMBER / ADMIN) -->
+  <div class="modal-backdrop hidden" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+    <div class="modal-card modal-login">
+      <button class="modal-close" id="closeLoginModal" type="button" aria-label="Close">&times;</button>
+      <div id="loginModalBody"></div>
+    </div>
+  </div>
+
+  <!-- BOOK DETAILS MODAL -->
+  <div class="modal-backdrop hidden" id="bookModal" role="dialog" aria-modal="true" aria-labelledby="modalBookTitle">
+    <div class="modal-card">
+      <button class="modal-close" id="closeBookModal" type="button" aria-label="Close">&times;</button>
+      <div id="bookModalBody"></div>
+    </div>
+  </div>
+
+  <!-- SAMPLE PREVIEW MODAL (10% Pages) -->
+  <div class="modal-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+    <div class="modal-card modal-wide">
+      <button class="modal-close" id="closePreviewModal" type="button" aria-label="Close">&times;</button>
+      <div id="previewModalBody"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
