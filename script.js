@@ -1335,7 +1335,468 @@
       });
     });
   }
+try {
+  const CUSTOM_BOOKS_BACKUP_KEY = "litnest_permanent_added_books";
+  let editingLitNestBookId = null;
 
+  const isLitNestAdmin = () => {
+    try {
+      if (typeof currentAccount === "function") {
+        const acc = currentAccount();
+        return Boolean(acc && acc.role === "admin");
+      }
+      if (typeof state !== "undefined" && state.sessionUserId && state.accounts) {
+        const acc = state.accounts[state.sessionUserId];
+        return Boolean(acc && acc.role === "admin");
+      }
+    } catch (_) {}
+    return false;
+  };
+
+  const getLitNestLang = () => {
+    try {
+      return typeof state !== "undefined" && state.lang === "en" ? "en" : "ar";
+    } catch (_) {
+      return "ar";
+    }
+  };
+
+  const normalizeCoverPath = (rawPath) => {
+    const val = (rawPath || "").toString().trim();
+    if (!val) return null;
+    if (/^(https?:|data:|blob:|\/|\.\/|\.\.\/|covers\/)/i.test(val)) return val;
+    const withExt = /\.[a-z0-9]{2,5}$/i.test(val) ? val : `${val}.jpg`;
+    return `covers/${withExt}`;
+  };
+
+  const getBookDisplayName = (book, lang) => {
+    if (!book) return "";
+    if (typeof bookTitle === "function") {
+      try {
+        return bookTitle(book);
+      } catch (_) {}
+    }
+    return lang === "en"
+      ? book.titleEn || book.titleAr || book.title || ""
+      : book.titleAr || book.titleEn || book.title || "";
+  };
+
+  const getPermanentBooks = () => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_BOOKS_BACKUP_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const savePermanentBook = (bookObj) => {
+    try {
+      if (!bookObj || !bookObj.id) return;
+      const list = getPermanentBooks().filter((b) => String(b.id) !== String(bookObj.id));
+      list.unshift({ ...bookObj, cover: normalizeCoverPath(bookObj.cover) });
+      localStorage.setItem(CUSTOM_BOOKS_BACKUP_KEY, JSON.stringify(list));
+    } catch (_) {}
+  };
+
+  const removePermanentBook = (bookId) => {
+    try {
+      const list = getPermanentBooks().filter((b) => String(b.id) !== String(bookId));
+      localStorage.setItem(CUSTOM_BOOKS_BACKUP_KEY, JSON.stringify(list));
+    } catch (_) {}
+  };
+
+  const syncPermanentBooksIntoState = () => {
+    try {
+      if (typeof state === "undefined" || !Array.isArray(state.books)) return;
+      const savedBooks = getPermanentBooks();
+      if (!savedBooks.length) return;
+
+      let changed = false;
+      savedBooks.forEach((sb) => {
+        const normalizedCover = normalizeCoverPath(sb.cover);
+        const existingIdx = state.books.findIndex((b) => String(b.id) === String(sb.id));
+        if (existingIdx === -1) {
+          state.books.unshift({ ...sb, cover: normalizedCover });
+          changed = true;
+        } else if (normalizedCover && state.books[existingIdx].cover !== normalizedCover) {
+          state.books[existingIdx] = { ...state.books[existingIdx], cover: normalizedCover };
+          changed = true;
+        }
+      });
+
+      if (changed && typeof saveState === "function") {
+        saveState();
+      }
+    } catch (err) {
+      console.error("syncPermanentBooksIntoState error:", err);
+    }
+  };
+
+  const ensureLitNestEditModal = () => {
+    let modal = document.getElementById("litnestEditBookModal");
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = "litnestEditBookModal";
+    modal.className = "modal-backdrop hidden";
+    modal.style.cssText =
+      "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.55);padding:16px;";
+
+    modal.innerHTML = `
+      <div class="modal-card" style="width:100%;max-width:520px;background:var(--surface, #fff);color:var(--text, #111827);border-radius:16px;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,0.25);max-height:90vh;overflow:auto;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+          <h3 id="lnEditTitle" style="margin:0;font-size:1.1rem;font-weight:700;"></h3>
+          <button type="button" id="lnEditCloseBtn" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
+        </div>
+        <form id="lnEditBookForm" style="display:grid;gap:12px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+            <label style="display:grid;gap:4px;font-size:0.85rem;">
+              <span id="lnLblTitleEn"></span>
+              <input type="text" id="lnInpTitleEn" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:transparent;color:inherit;" required />
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.85rem;">
+              <span id="lnLblTitleAr"></span>
+              <input type="text" id="lnInpTitleAr" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:transparent;color:inherit;" required />
+            </label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+            <label style="display:grid;gap:4px;font-size:0.85rem;">
+              <span id="lnLblAuthorEn"></span>
+              <input type="text" id="lnInpAuthorEn" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:transparent;color:inherit;" required />
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.85rem;">
+              <span id="lnLblAuthorAr"></span>
+              <input type="text" id="lnInpAuthorAr" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:transparent;color:inherit;" required />
+            </label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+            <label style="display:grid;gap:4px;font-size:0.85rem;">
+              <span id="lnLblCopies"></span>
+              <input type="number" min="1" id="lnInpCopies" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:transparent;color:inherit;" required />
+            </label>
+            <label style="display:grid;gap:4px;font-size:0.85rem;">
+              <span id="lnLblCover"></span>
+              <input type="text" id="lnInpCover" placeholder="covers/secret.jpg" style="padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;background:transparent;color:inherit;" />
+            </label>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            <button type="button" id="lnEditCancelBtn" class="btn btn-ghost btn-sm"></button>
+            <button type="submit" id="lnEditSaveBtn" class="btn btn-primary btn-sm"></button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const hideModal = () => {
+      editingLitNestBookId = null;
+      modal.classList.add("hidden");
+      modal.style.display = "none";
+    };
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) hideModal();
+    });
+    modal.querySelector("#lnEditCloseBtn").addEventListener("click", hideModal);
+    modal.querySelector("#lnEditCancelBtn").addEventListener("click", hideModal);
+
+    modal.querySelector("#lnEditBookForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      try {
+        if (!editingLitNestBookId || typeof state === "undefined" || !Array.isArray(state.books)) {
+          hideModal();
+          return;
+        }
+        const idx = state.books.findIndex((b) => String(b.id) === String(editingLitNestBookId));
+        if (idx === -1) {
+          hideModal();
+          return;
+        }
+
+        const lang = getLitNestLang();
+        const b = state.books[idx];
+        const nextCopies = Math.max(
+          1,
+          parseInt(modal.querySelector("#lnInpCopies").value, 10) || Number(b.totalCopies) || 1
+        );
+        const rawCover = modal.querySelector("#lnInpCover").value.trim();
+        const nextCover = rawCover ? normalizeCoverPath(rawCover) : b.cover || null;
+
+        const updatedBook = {
+          ...b,
+          titleEn: modal.querySelector("#lnInpTitleEn").value.trim() || b.titleEn || "",
+          titleAr: modal.querySelector("#lnInpTitleAr").value.trim() || b.titleAr || "",
+          authorEn: modal.querySelector("#lnInpAuthorEn").value.trim() || b.authorEn || "",
+          authorAr: modal.querySelector("#lnInpAuthorAr").value.trim() || b.authorAr || "",
+          totalCopies: nextCopies,
+          cover: nextCover
+        };
+
+        state.books[idx] = updatedBook;
+
+        if (getPermanentBooks().some((pb) => String(pb.id) === String(updatedBook.id))) {
+          savePermanentBook(updatedBook);
+        }
+
+        if (typeof saveState === "function") saveState();
+        if (typeof renderAll === "function") renderAll();
+        if (typeof showToast === "function") {
+          showToast(lang === "ar" ? "تم تعديل بيانات الكتاب." : "Book updated.");
+        }
+        hideModal();
+      } catch (err) {
+        console.error("save edited book error:", err);
+      }
+    });
+
+    return modal;
+  };
+
+  const editLitNestBook = (bookId) => {
+    try {
+      const lang = getLitNestLang();
+      if (!isLitNestAdmin()) {
+        alert(
+          lang === "ar"
+            ? "التعديل متاح لحساب الأدمن فقط."
+            : "Edit is available for Admin accounts only."
+        );
+        return;
+      }
+
+      if (typeof state === "undefined" || !Array.isArray(state.books)) return;
+      const b = state.books.find((item) => String(item.id) === String(bookId));
+      if (!b) return;
+
+      const modal = ensureLitNestEditModal();
+      editingLitNestBookId = b.id;
+
+      modal.dir = lang === "ar" ? "rtl" : "ltr";
+      modal.querySelector("#lnEditTitle").textContent =
+        lang === "ar" ? "تعديل بيانات الكتاب" : "Edit Book Details";
+      modal.querySelector("#lnLblTitleEn").textContent =
+        lang === "ar" ? "العنوان (English)" : "Title (English)";
+      modal.querySelector("#lnLblTitleAr").textContent =
+        lang === "ar" ? "العنوان (عربي)" : "Title (Arabic)";
+      modal.querySelector("#lnLblAuthorEn").textContent =
+        lang === "ar" ? "المؤلف (English)" : "Author (English)";
+      modal.querySelector("#lnLblAuthorAr").textContent =
+        lang === "ar" ? "المؤلف (عربي)" : "Author (Arabic)";
+      modal.querySelector("#lnLblCopies").textContent =
+        lang === "ar" ? "عدد النسخ الكلي" : "Total Copies";
+      modal.querySelector("#lnLblCover").textContent =
+        lang === "ar" ? "مسار الغلاف" : "Cover Path";
+      modal.querySelector("#lnEditCancelBtn").textContent =
+        lang === "ar" ? "إلغاء" : "Cancel";
+      modal.querySelector("#lnEditSaveBtn").textContent =
+        lang === "ar" ? "حفظ التعديلات" : "Save Changes";
+
+      modal.querySelector("#lnInpTitleEn").value = b.titleEn || "";
+      modal.querySelector("#lnInpTitleAr").value = b.titleAr || "";
+      modal.querySelector("#lnInpAuthorEn").value = b.authorEn || "";
+      modal.querySelector("#lnInpAuthorAr").value = b.authorAr || "";
+      modal.querySelector("#lnInpCopies").value = b.totalCopies ?? 1;
+      modal.querySelector("#lnInpCover").value = b.cover || "";
+
+      modal.classList.remove("hidden");
+      modal.style.display = "flex";
+    } catch (err) {
+      console.error("editLitNestBook error:", err);
+    }
+  };
+
+  const deleteLitNestBook = (bookId) => {
+    try {
+      const lang = getLitNestLang();
+      if (!isLitNestAdmin()) {
+        alert(
+          lang === "ar"
+            ? "الحذف متاح لحساب الأدمن فقط."
+            : "Delete is available for Admin accounts only."
+        );
+        return;
+      }
+
+      if (typeof state === "undefined" || !Array.isArray(state.books)) return;
+      const idx = state.books.findIndex((b) => String(b.id) === String(bookId));
+      if (idx === -1) return;
+
+      const book = state.books[idx];
+      const name = getBookDisplayName(book, lang) || (lang === "ar" ? "هذا الكتاب" : "this book");
+      const ok = confirm(
+        lang === "ar"
+          ? `هل أنت متأكد من حذف "${name}"؟`
+          : `Are you sure you want to delete "${name}"?`
+      );
+      if (!ok) return;
+
+      state.books.splice(idx, 1);
+      removePermanentBook(bookId);
+
+      if (typeof saveState === "function") saveState();
+      if (typeof renderAll === "function") renderAll();
+      if (typeof showToast === "function") {
+        showToast(lang === "ar" ? "تم حذف الكتاب." : "Book deleted.");
+      }
+    } catch (err) {
+      console.error("deleteLitNestBook error:", err);
+    }
+  };
+
+  const injectLitNestCardActions = () => {
+    try {
+      const strip = document.getElementById("bookStrip");
+      if (!strip) return;
+
+      const lang = getLitNestLang();
+      const admin = isLitNestAdmin();
+      const cards = strip.querySelectorAll("article.book-card");
+
+      cards.forEach((card) => {
+        const actionsBox = card.querySelector(".book-card-actions");
+        if (!actionsBox) return;
+
+        actionsBox.querySelectorAll(".litnest-extra-btn").forEach((el) => el.remove());
+        if (!admin) return;
+
+        const idSource = card.querySelector("[data-details], [data-borrow], [data-reserve], [data-preview]");
+        const bookId =
+          idSource?.dataset?.details ||
+          idSource?.dataset?.borrow ||
+          idSource?.dataset?.reserve ||
+          idSource?.dataset?.preview;
+        if (!bookId) return;
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-ghost btn-sm litnest-extra-btn";
+        editBtn.textContent = lang === "ar" ? "تعديل" : "Edit";
+        editBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          editLitNestBook(bookId);
+        });
+        actionsBox.appendChild(editBtn);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-ghost btn-sm litnest-extra-btn";
+        delBtn.textContent = lang === "ar" ? "حذف" : "Delete";
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteLitNestBook(bookId);
+        });
+        actionsBox.appendChild(delBtn);
+      });
+    } catch (err) {
+      console.error("injectLitNestCardActions error:", err);
+    }
+  };
+
+  const pushBorrowAdminNotification = (bookId) => {
+    try {
+      if (typeof state === "undefined") return;
+      if (!Array.isArray(state.emails)) state.emails = [];
+
+      const book = Array.isArray(state.books)
+        ? state.books.find((b) => String(b.id) === String(bookId))
+        : null;
+
+      const acc =
+        typeof currentAccount === "function"
+          ? currentAccount()
+          : state.sessionUserId && state.accounts
+            ? state.accounts[state.sessionUserId]
+            : null;
+
+      const readerName =
+        acc?.nameAr || acc?.nameEn || acc?.email || (getLitNestLang() === "ar" ? "قارئ" : "Reader");
+      const titleAr = book?.titleAr || book?.titleEn || bookId || "كتاب";
+      const titleEn = book?.titleEn || book?.titleAr || bookId || "Book";
+
+      let adminEmail = "admin@litnest.local";
+      if (state.accounts) {
+        const adminAcc = Object.values(state.accounts).find((u) => u && u.role === "admin");
+        if (adminAcc?.email) adminEmail = adminAcc.email;
+      }
+
+      const nowIso = typeof dOffset === "function" ? dOffset(0) : new Date().toISOString();
+
+      state.emails.unshift({
+        id: "em_" + Date.now(),
+        to: adminEmail,
+        subjectAr: `إشعار طلب استعارة: ${titleAr}`,
+        subjectEn: `Borrow Request Notification: ${titleEn}`,
+        bodyAr: `قام المستخدم (${readerName}) بطلب استعارة الكتاب "${titleAr}".`,
+        bodyEn: `User (${readerName}) requested to borrow "${titleEn}".`,
+        sentAt: nowIso
+      });
+
+      if (typeof saveState === "function") saveState();
+      if (typeof renderAll === "function") renderAll();
+    } catch (err) {
+      console.error("pushBorrowAdminNotification error:", err);
+    }
+  };
+
+  document.addEventListener(
+    "submit",
+    (e) => {
+      try {
+        if (!e.target || e.target.id !== "addBookForm") return;
+        const coverInput = e.target.querySelector('[name="cover"]');
+        if (coverInput && coverInput.value.trim()) {
+          coverInput.value = normalizeCoverPath(coverInput.value);
+        }
+
+        setTimeout(() => {
+          try {
+            if (typeof state !== "undefined" && Array.isArray(state.books) && state.books[0]) {
+              const newest = state.books[0];
+              if (String(newest.id).startsWith("b_")) {
+                newest.cover = normalizeCoverPath(newest.cover);
+                savePermanentBook(newest);
+                if (typeof saveState === "function") saveState();
+                if (typeof renderAll === "function") renderAll();
+              }
+            }
+          } catch (_) {}
+        }, 40);
+      } catch (_) {}
+    },
+    true
+  );
+
+  document.addEventListener("click", (e) => {
+    try {
+      const borrowBtn = e.target.closest("[data-borrow]");
+      if (!borrowBtn) return;
+      const bookId = borrowBtn.dataset.borrow;
+      if (!bookId) return;
+      setTimeout(() => pushBorrowAdminNotification(bookId), 50);
+    } catch (err) {
+      console.error("borrow listener error:", err);
+    }
+  });
+
+  if (typeof renderAll === "function" && !window.__litnestRenderWrapped) {
+    window.__litnestRenderWrapped = true;
+    const origRenderAll = renderAll;
+    renderAll = function (...args) {
+      syncPermanentBooksIntoState();
+      const res = origRenderAll.apply(this, args);
+      injectLitNestCardActions();
+      return res;
+    };
+  }
+} catch (err) {
+  console.error("LitNest add-on outer error:", err);
+}
   bindEvents();
   renderAll();
-})();
+})(); 
